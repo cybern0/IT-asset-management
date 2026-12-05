@@ -286,7 +286,7 @@ async def test_attribution_workflow(client):
     # etape 4 : signature enregistree (papier par defaut) ; on peut la defaire puis la refaire
     f = await step(f, {"signe_par": "Resp. Info"})
     assert f["statut"] == "SIGNEE" and f["mode_signature"] == "MANUSCRITE" and f["etape"] == 5
-    f = await post(client, f"/attributions/{f['id']}/reculer", {})
+    f = await post(client, f"/attributions/{f['id']}/reculer", {}, status=200)
     assert f["statut"] == "NON_SIGNEE" and f["date_signature"] is None and f["etape"] == 4
     f = await step(f, {"mode_signature": "ELECTRONIQUE", "signe_par": "Resp. Info"})
     assert f["mode_signature"] == "ELECTRONIQUE" and f["etape"] == 5

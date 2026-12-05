@@ -17,8 +17,8 @@ if TEST_URL:
     os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = ""
 
 SQL_DIR = Path(__file__).resolve().parents[2] / "Base de données"
-# Scripts consolides (etat final) : schema, donnees initiales, donnees de demonstration
-SQL_FILES = ["eparc_01_schema.sql", "eparc_02_donnees_initiales.sql", "eparc_03_donnees_demo.sql"]
+# Scripts consolides (etat final) : schema et donnees initiales ; sans la demo (les tests creent leurs propres donnees)
+SQL_FILES = ["eparc_01_schema.sql", "eparc_02_donnees_initiales.sql"]
 
 
 def _sql(name: str) -> str:
@@ -50,6 +50,8 @@ async def _run_scripts(*, reset: bool) -> None:
             await conn.execute(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
         for name in SQL_FILES:
             await conn.execute(_sql(name))
+        # compte `admin` par defaut (premiere connexion) : retire, les tests creent leurs propres comptes
+        await conn.execute("DELETE FROM utilisateur WHERE nom_utilisateur = 'admin'")
     finally:
         await conn.close()
 
