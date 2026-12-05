@@ -109,6 +109,12 @@ CREATE TABLE IF NOT EXISTS categorie_materiel (
                                  'Mobilier de bureau'))
 );
 
+-- Mise a niveau d'une base deja creee : CREATE TABLE IF NOT EXISTS ne modifie pas une table existante,
+-- le CHECK est donc recree (rejouable, sans effet sur une base neuve).
+ALTER TABLE categorie_materiel DROP CONSTRAINT IF EXISTS ck_categorie_materiel_category_menu;
+ALTER TABLE categorie_materiel ADD CONSTRAINT ck_categorie_materiel_category_menu
+    CHECK (category_menu IN ('Matériel', 'Réseau', 'Consommables et stocks', 'Logiciels', 'Mobilier de bureau'));
+
 CREATE TABLE IF NOT EXISTS materiel (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code_inventaire VARCHAR(60) UNIQUE NOT NULL,
@@ -338,6 +344,10 @@ CREATE TABLE IF NOT EXISTS mouvement_consommable (
     effectue_par BIGINT NOT NULL REFERENCES utilisateur(id),
     cree_le TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Mise a niveau d'une base deja creee : colonne ajoutee apres coup (sans effet sur une base neuve)
+ALTER TABLE mouvement_consommable
+    ADD COLUMN IF NOT EXISTS materiel_destination_id BIGINT REFERENCES materiel(id);
 
 -- Historique des sorties par materiel (traçabilite : parcours des imprimantes)
 CREATE INDEX IF NOT EXISTS idx_mouvement_materiel_destination
