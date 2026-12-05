@@ -13,7 +13,7 @@ export default function Global() {
     <>
       <header className="page-head">
         <h1>{t("Global")}</h1>
-        <p className="lede">{t("Tout le matériel avec son parcours (acquisition, demandes, signatures, remises, retours) et la liste croisée matériel × agent détenteur.")}</p>
+        <p className="lede">{t("Tout le matériel avec son parcours (acquisition, demandes, signatures, remises, retours, maintenances, consommables) et la liste croisée matériel × agent détenteur.")}</p>
       </header>
       <GlobalView tab={tab} />
     </>

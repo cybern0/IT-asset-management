@@ -74,7 +74,7 @@ export type Entity = {
 };
 
 /** Valeurs de categorie_materiel.category_menu (CHECK cote base) : un menu de l'interface chacune. */
-export const CATEGORY_MENUS = ["Matériel", "Réseau", "Consommables et stocks", "Logiciels"] as const;
+export const CATEGORY_MENUS = ["Matériel", "Réseau", "Consommables et stocks", "Logiciels", "Mobilier de bureau"] as const;
 export type CategoryMenu = (typeof CATEGORY_MENUS)[number];
 
 export type IconName =
@@ -197,6 +197,9 @@ const categoryTemplates: Entity[] = [
   materielTab("passive", "Passive devices", "un équipement passif", "PASSIF", "Type: Panneau de brassage, Baie: BAI-0001, Position: 40U"),
   materielTab("cables", "Cables", "un câble", "CABLE", "Type: RJ45 Cat6, Longueur: 3 m"),
   materielTab("simcards", "SIM cards", "une carte SIM", "SIM", "Numéro: 034 00 000 00, Opérateur: Telma, Forfait: Pro"),
+  materielTab("chairs", "Chairs", "une chaise", "MOB_CHAISE", "Type: Chaise, Accoudoirs: réglables, Matière: tissu"),
+  materielTab("tables", "Tables", "une table", "MOB_TABLE", "Type: Table de réunion, Capacité: 10 places, Matière: chêne"),
+  materielTab("cabinets", "Cabinets", "une armoire", "MOB_ARMOIRE", "Type: Armoire, Hauteur: 180 cm, Fermeture: clé"),
 ];
 
 /** code de catégorie -> gabarit (clé d'URL conservée pour les catégories historiques). */
@@ -301,10 +304,29 @@ const consommables: Entity[] = [
       num("quantite", "Quantité", { required: true, gt: 0 }),
       ref("service_source_id", "Service source", "service"),
       ref("service_destination_id", "Service destination", "service"),
+      ref("materiel_destination_id", "Matériel concerné (sortie)", "materiel", {
+        hint: "Sortie vers un matériel du parc (ex. cartouche → imprimante) : elle apparaît dans son parcours.",
+      }),
       text("reference_document", "Document de référence"),
       pick("provenance", "Provenance de l’entrée", PROVENANCE),
       area("motif", "Motif", { required: true }),
       ref("effectue_par", "Effectué par", "utilisateur", { required: true }),
+      created(),
+    ],
+  }),
+];
+
+const maintenance: Entity[] = [
+  ent({
+    key: "maintenances", label: "Maintenances", singular: "une intervention", table: "maintenance_materiel",
+    titleFields: ["materiel_id"], subtitleFields: ["date_intervention", "changement"],
+    fields: [
+      ref("materiel_id", "Matériel", "materiel", { required: true }),
+      date("date_intervention", "Date de l’intervention", { required: true, auto: "today" }),
+      text("changement", "Changement / opération", { required: true }),
+      text("valeur", "Valeur après changement", { hint: "ex. 16 Go" }),
+      area("commentaire", "Commentaire"),
+      ref("effectue_par", "Effectué par", "utilisateur", { hint: "Laisser vide si l’intervenant n’a pas de compte." }),
       created(),
     ],
   }),
@@ -428,9 +450,11 @@ const dictionnaires: Entity[] = [
       ["IMPRIMANTE", "Imprimante"], ["NON_GERE", "Équipement non géré"], ["RESEAU", "Équipement réseau"],
       ["BAIE", "Baie"], ["CHASSIS", "Châssis"], ["PDU", "PDU"], ["PASSIF", "Équipement passif"],
       ["CABLE", "Câble"], ["SIM", "Carte SIM"],
+      ["MOB_CHAISE", "Chaise"], ["MOB_TABLE", "Table de réunion"], ["MOB_ARMOIRE", "Armoire"],
     ].map(([code, libelle]) => ({
       id: code, code, libelle,
-      category_menu: ["RESEAU", "BAIE", "CHASSIS", "PDU", "PASSIF", "CABLE", "SIM"].includes(code) ? "Réseau" : "Matériel",
+      category_menu: ["RESEAU", "BAIE", "CHASSIS", "PDU", "PASSIF", "CABLE", "SIM"].includes(code) ? "Réseau"
+        : ["MOB_CHAISE", "MOB_TABLE", "MOB_ARMOIRE"].includes(code) ? "Mobilier de bureau" : "Matériel",
     })),
   }),
 ];
@@ -440,7 +464,8 @@ export const sections: Section[] = [
     slug: "assets",
     label: "Assets",
     groups: [
-      { slug: "materiel", label: "Matériel", icon: "monitor", categoryMenu: "Matériel", categoriesFirst: true, description: "Matériel individualisé, un onglet par catégorie.", entities: [] },
+      { slug: "materiel", label: "Matériel", icon: "monitor", categoryMenu: "Matériel", categoriesFirst: true, description: "Matériel individualisé, un onglet par catégorie.", entities: maintenance },
+      { slug: "mobilier", label: "Mobilier de bureau", icon: "rack", categoryMenu: "Mobilier de bureau", categoriesFirst: true, description: "Chaises, tables, armoires : même table matériel, une catégorie par onglet.", entities: [] },
       { slug: "reseau", label: "Réseau et baies", icon: "network", categoryMenu: "Réseau", categoriesFirst: true, description: "Équipements réseau, baies, câblage, cartes SIM : même table matériel, une catégorie par onglet.", entities: [] },
       { slug: "consommables", label: "Consommables et stocks", icon: "printer", categoryMenu: "Consommables et stocks", description: "Articles, stocks par service et mouvements d’entrée, sortie et transfert.", entities: consommables },
       { slug: "logiciels", label: "Logiciels", icon: "layers", categoryMenu: "Logiciels", description: "Logiciels installés et licences associées.", entities: logiciels },
@@ -558,6 +583,7 @@ export const tableEndpoint: Record<string, string> = {
   categorie_materiel: "categories-materiel",
   materiel: "materiels",
   affectation: "affectations",
+  maintenance_materiel: "maintenances",
   article_consommable: "articles-consommables",
   stock_consommable: "stocks",
   mouvement_consommable: "mouvements",

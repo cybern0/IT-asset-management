@@ -20,6 +20,8 @@ type Ev = {
   ancien_agent?: string | null; par?: string | null; signe_par?: string | null; etat?: string | null; motif?: string | null;
   besoin?: string | null; provenance?: string | null; detail?: string | null; accessoires?: string | null;
   observations?: string | null; champs?: string[] | null;
+  // maintenance et sorties de stock (traçabilite = vue unique)
+  changement?: string | null; valeur?: string | null; article?: string | null; quantite?: string | null;
 };
 type Parcours = {
   materiel: {
@@ -38,9 +40,12 @@ const PROVENANCE: Record<string, string> = { ACHAT: "Achat", DOTATION: "Dotation
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const fail = (e: unknown, fallback: string, net: string) => (e instanceof ApiError ? (e.network ? net : e.message) : fallback);
 
-/** Couleur du point : entrée du matériel chez un agent / sortie / incident / neutre. */
+/** Couleur du point : entrée du matériel chez un agent / sortie / maintenance / incident / neutre. */
 const kind = (type: string) =>
-  type === "REMISE" || type === "AFFECTATION_DIRECTE" ? "in" : type === "RETOUR" ? "out" : type === "REFUS" || type === "ANNULATION" ? "bad" : "neutral";
+  type === "REMISE" || type === "AFFECTATION_DIRECTE" ? "in"
+  : type === "RETOUR" || type === "CONSOMMABLE" ? "out"
+  : type === "MAINTENANCE" ? "warn"
+  : type === "REFUS" || type === "ANNULATION" ? "bad" : "neutral";
 
 export function TracabiliteView() {
   const { t } = useI18n();
@@ -226,6 +231,8 @@ function Event({ e }: { e: Ev }) {
     RECEPTION: t("Réception approuvée"),
     REFUS: t("Demande refusée"),
     ANNULATION: t("Demande annulée"),
+    MAINTENANCE: t("Intervention de maintenance"),
+    CONSOMMABLE: t("Consommable sorti du stock"),
   };
   // ligne de détail : seules les informations présentes sont affichées
   const sub = [
@@ -236,6 +243,9 @@ function Event({ e }: { e: Ev }) {
     e.type === "SIGNATURE_CHEF" && e.signe_par ? e.signe_par : null,
     e.etat ? `${t("État")} : ${t(ETAT[e.etat] ?? e.etat)}` : null,
     e.accessoires,
+    e.type === "MAINTENANCE" && e.changement ? e.changement : null,
+    e.type === "MAINTENANCE" && e.valeur ? `${t("Valeur")} : ${e.valeur}` : null,
+    e.type === "CONSOMMABLE" && e.article ? [e.article, e.quantite].filter(Boolean).join(" · ") : null,
     e.motif ? `${t("Motif")} : ${e.motif}` : null,
     e.champs && e.champs.length > 0 ? e.champs.join(", ") : null,
     e.observations,
