@@ -17,8 +17,8 @@ if TEST_URL:
     os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = ""
 
 SQL_DIR = Path(__file__).resolve().parents[2] / "Base de données"
-_first = "parc.sql" if (SQL_DIR / "parc.sql").exists() else "parc_1.sql"
-SQL_FILES = [_first, "parc_2.sql", "parc_3.sql", "parc_4.sql", "parc_5.sql", "parc_6.sql", "parc_7.sql", "parc_8.sql", "parc_9.sql", "parc_10.sql", "parc_11.sql", "parc_12.sql", "parc_13.sql", "parc_14.sql"]
+# Scripts consolides (etat final) : schema, donnees initiales, donnees de demonstration
+SQL_FILES = ["eparc_01_schema.sql", "eparc_02_donnees_initiales.sql", "eparc_03_donnees_demo.sql"]
 
 
 def _sql(name: str) -> str:
