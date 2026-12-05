@@ -187,9 +187,10 @@ async def test_stock_movements(client):
         assert (await client.post("/mouvements", json=body)).status_code == 422, body
     # un mouvement refuse n'a laisse aucune trace
     assert len((await client.get("/mouvements")).json()) == 5
-    # stock courant calcule depuis les mouvements (vue v_stock_article) : 10 - 2 - 2 - 1 - 2 = 3 pour les sorties...
+    # stock courant calcule depuis les mouvements (vue v_stock_article) : 10 entrees - 2 (sortie du service S1)
+    # + 1 (ajustement) - 2 (sortie vers l'imprimante) = 7 ; le transfert central -> S1 est neutre pour le total
     courant = {x["article_id"]: x for x in (await client.get("/stocks-courants")).json()}
-    assert float(courant[art["id"]]["stock"]) == 7 and courant[art["id"]]["sous_seuil"] is False  # 10 entree - 6 sorties + 1 ajustement
+    assert float(courant[art["id"]]["stock"]) == 7 and courant[art["id"]]["sous_seuil"] is False
     # mouvements immuables
     assert (await client.patch("/mouvements/1", json={"motif": "x"})).status_code == 405
     assert (await client.delete("/mouvements/1")).status_code == 405

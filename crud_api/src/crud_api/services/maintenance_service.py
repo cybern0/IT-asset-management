@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud_api.core.errors import UnprocessableError
 from crud_api.models import MaintenanceMateriel, Materiel
-from crud_api.services import audit_service
 from crud_api.services.base import CRUDService
 
 
@@ -25,11 +24,6 @@ class MaintenanceService(CRUDService[MaintenanceMateriel]):
             values["effectue_par"] = db.info.get("actor_id")
         return values
 
-    async def after_create(self, db: AsyncSession, obj: MaintenanceMateriel) -> None:
-        await audit_service.record(
-            db, "MAINTENANCE_CREEE", "maintenance_materiel", obj.id,
-            {"materiel_id": obj.materiel_id, "changement": obj.changement, "valeur": obj.valeur},
-        )
 
 
 maintenance_service = MaintenanceService()

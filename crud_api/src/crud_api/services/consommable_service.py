@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud_api.core.errors import ConflictError, UnprocessableError
 from crud_api.models import ArticleConsommable, Materiel, MouvementConsommable, StockConsommable
-from crud_api.services import audit_service
 from crud_api.services.base import CRUDService
 
 
@@ -135,13 +134,6 @@ class MouvementService(CRUDService[MouvementConsommable]):
                 await self._apply(db, article.id, destination, quantity)
         return values
 
-    async def after_create(self, db: AsyncSession, obj: MouvementConsommable) -> None:
-        # journal d'audit (version limitee) : seuls les informations utiles au suivi du materiel
-        await audit_service.record(
-            db, "MOUVEMENT_STOCK", "mouvement_consommable", obj.id,
-            {"article_id": obj.article_id, "type_mouvement": obj.type_mouvement,
-             "quantite": str(obj.quantite), "materiel_destination_id": obj.materiel_destination_id},
-        )
 
 
 article_service = ArticleService()

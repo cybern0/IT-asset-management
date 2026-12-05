@@ -1,7 +1,8 @@
 # Tracabilite des materiels : liste resumee, puis parcours chronologique d'un materiel
 # (acquisition, demandes, approbation, signatures, remises, retours, receptions, maintenances, sorties de stock).
 # Tout est reconstitue a partir des tables existantes : rien n'est stocke en plus.
-# Vue unique de ce qui s'est passe pour chaque materiel : le journal d'audit (version limitee) n'a plus d'ecran propre.
+# Vue unique de ce qui s'est passe pour chaque materiel : maintenances et sorties de stock sont lues directement
+# dans leurs tables (pas de journal d'audit separe).
 from datetime import date, datetime
 from typing import Any
 
