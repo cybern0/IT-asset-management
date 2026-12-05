@@ -5,11 +5,13 @@ from crud_api.routers import auth, circuit, dashboard, fiches, tracabilite
 from crud_api.routers.crud import crud_router
 from crud_api.schemas import consommable as c
 from crud_api.schemas import logiciel as lg
+from crud_api.schemas import maintenance as mnt
 from crud_api.schemas import materiel as m
 from crud_api.schemas import organisation as o
 from crud_api.schemas import user as u
 from crud_api.services.consommable_service import article_service, mouvement_service, stock_service
 from crud_api.services.logiciel_service import licence_service, logiciel_service
+from crud_api.services.maintenance_service import maintenance_service
 from crud_api.services.materiel_service import affectation_service, categorie_service, materiel_service
 from crud_api.services.organisation_service import agent_service, direction_service, service_service
 from crud_api.services.user_service import user_service
@@ -43,6 +45,7 @@ _resources = [
     ("/categories-materiel", "Catégories de matériel", categorie_service, m.CategorieCreate, m.CategorieUpdate, m.CategorieOut, False),
     ("/materiels", "Matériel", materiel_service, m.MaterielCreate, m.MaterielUpdate, m.MaterielOut, False),
     ("/affectations", "Affectations", affectation_service, m.AffectationCreate, m.AffectationUpdate, m.AffectationOut, False),
+    ("/maintenances", "Maintenances", maintenance_service, mnt.MaintenanceCreate, mnt.MaintenanceUpdate, mnt.MaintenanceOut, False),
     ("/articles-consommables", "Articles consommables", article_service, c.ArticleCreate, c.ArticleUpdate, c.ArticleOut, False),
     ("/stocks", "Stocks", stock_service, c.StockCreate, c.StockUpdate, c.StockOut, False),
     ("/mouvements", "Mouvements de stock", mouvement_service, c.MouvementCreate, c.MouvementCreate, c.MouvementOut, True),
