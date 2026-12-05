@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud_api.core.errors import ConflictError, UnprocessableError
-from crud_api.models import ArticleConsommable, MouvementConsommable, StockConsommable
+from crud_api.models import ArticleConsommable, Materiel, MouvementConsommable, StockConsommable
+from crud_api.services import audit_service
 from crud_api.services.base import CRUDService
 
 
@@ -91,6 +92,15 @@ class MouvementService(CRUDService[MouvementConsommable]):
 
         if values.get("provenance") and kind != "ENTREE":
             raise UnprocessableError("La provenance ne concerne que les entrées.", field="provenance")
+        # SORTIE directement affectee a un materiel du parc (ex. cartouche -> imprimante) : le mouvement
+        # apparaitra dans l'historique (parcours) de ce materiel.
+        if values.get("materiel_destination_id") is not None:
+            if kind != "SORTIE":
+                raise UnprocessableError(
+                    "La destination matériel ne concerne que les sorties.", field="materiel_destination_id"
+                )
+            if await db.get(Materiel, values["materiel_destination_id"]) is None:
+                raise UnprocessableError("Matériel introuvable.", field="materiel_destination_id")
         if values.get("effectue_par") is None:
             values["effectue_par"] = db.info.get("actor_id")
             if values["effectue_par"] is None:
@@ -124,6 +134,14 @@ class MouvementService(CRUDService[MouvementConsommable]):
             else:
                 await self._apply(db, article.id, destination, quantity)
         return values
+
+    async def after_create(self, db: AsyncSession, obj: MouvementConsommable) -> None:
+        # journal d'audit (version limitee) : seuls les informations utiles au suivi du materiel
+        await audit_service.record(
+            db, "MOUVEMENT_STOCK", "mouvement_consommable", obj.id,
+            {"article_id": obj.article_id, "type_mouvement": obj.type_mouvement,
+             "quantite": str(obj.quantite), "materiel_destination_id": obj.materiel_destination_id},
+        )
 
 
 article_service = ArticleService()

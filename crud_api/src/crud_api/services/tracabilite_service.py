@@ -1,6 +1,7 @@
 # Tracabilite des materiels : liste resumee, puis parcours chronologique d'un materiel
-# (acquisition, demandes, approbation, signatures, remises, retours, receptions).
+# (acquisition, demandes, approbation, signatures, remises, retours, receptions, maintenances, sorties de stock).
 # Tout est reconstitue a partir des tables existantes : rien n'est stocke en plus.
+# Vue unique de ce qui s'est passe pour chaque materiel : le journal d'audit (version limitee) n'a plus d'ecran propre.
 from datetime import date, datetime
 from typing import Any
 
@@ -9,13 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud_api.core.errors import NotFoundError
 from crud_api.models import (
-    Affectation, Agent, FicheDetention, Materiel, Service, Utilisateur,
+    Affectation, Agent, ArticleConsommable, FicheDetention, MaintenanceMateriel, Materiel,
+    MouvementConsommable, Service, Utilisateur,
 )
 
 # Ordre des evenements d'une MEME journee (un retour precede la remise suivante : transfert)
 _RANK = {
     "ACQUISITION": 0, "ENREGISTREMENT": 1, "DEMANDE": 2, "APPROBATION": 3, "SIGNATURE_AGENT": 4, "SIGNATURE_CHEF": 4,
     "SIGNATURE": 4, "RETOUR": 5, "REMISE": 6, "AFFECTATION_DIRECTE": 6, "RECEPTION": 7, "REFUS": 8, "ANNULATION": 8,
+    "MAINTENANCE": 3, "CONSOMMABLE": 7,
 }
 
 
@@ -122,6 +125,26 @@ async def detail(db: AsyncSession, materiel_id: int) -> dict[str, Any]:
         if a.id not in linked:  # sans dossier : affectation directe
             add("AFFECTATION_DIRECTE", a.date_remise, agent=agent, etat=a.etat_remise, par=who(a.cree_par), observations=a.observations)
         add("RETOUR", a.date_retour, agent=agent, etat=a.etat_retour, observations=a.observations)
+
+    # maintenances de ce materiel (imprimantes, unites centrales...) : interventions, changements de composants
+    maints = list((await db.scalars(
+        select(MaintenanceMateriel)
+        .where(MaintenanceMateriel.materiel_id == m.id)
+        .order_by(MaintenanceMateriel.date_intervention, MaintenanceMateriel.id)
+    )).all())
+    for mt in maints:
+        add("MAINTENANCE", mt.date_intervention, changement=mt.changement, valeur=mt.valeur, detail=mt.commentaire)
+
+    # sorties de stock affectees a ce materiel (ex. cartouche -> imprimante)
+    mvts = (await db.execute(
+        select(MouvementConsommable, ArticleConsommable)
+        .join(ArticleConsommable, ArticleConsommable.id == MouvementConsommable.article_id)
+        .where(MouvementConsommable.materiel_destination_id == m.id)
+    )).all()
+    for mv, art in mvts:
+        add("CONSOMMABLE", mv.cree_le, article=art.designation,
+            quantite=f"{mv.quantite.normalize():f} {art.unite}".strip(),
+            motif=mv.motif, reference=mv.reference_document)
 
     ev.sort(key=lambda e: (e["date"], _RANK.get(e["type"], 9)))
     current = next((a for a in affs if a.date_retour is None), None)

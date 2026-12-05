@@ -53,6 +53,7 @@ class MouvementCreate(BaseModel):
     quantite: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=3)]
     reference_document: OptS(100) = None
     provenance: PROVENANCE | None = None
+    materiel_destination_id: int | None = None  # SORTIE vers un materiel du parc (ex. cartouche -> imprimante)
     motif: S(2000)
     effectue_par: int | None = None  # defaut : utilisateur connecte
 
@@ -66,6 +67,7 @@ class MouvementOut(ORMModel):
     quantite: Decimal
     reference_document: str | None
     provenance: str | None
+    materiel_destination_id: int | None
     motif: str
     effectue_par: int
     cree_le: datetime

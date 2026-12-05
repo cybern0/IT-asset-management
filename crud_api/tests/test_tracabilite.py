@@ -49,3 +49,32 @@ async def test_direct_assignment_and_unknown_material(client):
     row = next(r for r in (await client.get("/tracabilite")).json() if r["id"] == m["id"])
     assert row["detenteur"] == "Jean Rakoto" and row["nb_detenteurs"] == 1
     assert (await client.get("/tracabilite/999999")).status_code == 404
+
+
+async def test_parcours_includes_maintenance_and_stock_out(client):
+    """Traçabilite = vue unique : le parcours porte aussi les maintenances et les sorties de stock."""
+    user = await post(client, "/utilisateurs", {"nom_utilisateur": "tech", "mot_de_passe": "secret-123", "role_code": "ADMIN"})
+    m = await make_materiel(client, "IMP-TR", date_acquisition="2026-02-01")
+
+    await post(client, "/maintenances", {"materiel_id": m["id"], "date_intervention": "2026-05-01",
+                                         "changement": "Changement de RAM", "valeur": "16 Go"})
+    art = await post(client, "/articles-consommables", {"reference": "CT-TR", "designation": "Toner"})
+    await post(client, "/mouvements", {"article_id": art["id"], "type_mouvement": "ENTREE", "quantite": "5",
+                                       "motif": "Achat", "effectue_par": user["id"]})
+    await post(client, "/mouvements", {"article_id": art["id"], "type_mouvement": "SORTIE", "quantite": "1",
+                                       "motif": "Remplacement", "effectue_par": user["id"],
+                                       "materiel_destination_id": m["id"]})
+
+    p = (await client.get(f"/tracabilite/{m['id']}")).json()
+    types = [e["type"] for e in p["evenements"]]
+    assert "MAINTENANCE" in types and "CONSOMMABLE" in types
+    maint = next(e for e in p["evenements"] if e["type"] == "MAINTENANCE")
+    assert maint["changement"] == "Changement de RAM" and maint["valeur"] == "16 Go"
+    cons = next(e for e in p["evenements"] if e["type"] == "CONSOMMABLE")
+    assert cons["article"] == "Toner" and cons["quantite"] == "1 unite"
+
+    # une sortie non affectee a ce materiel n'apparait pas dans son parcours
+    await post(client, "/mouvements", {"article_id": art["id"], "type_mouvement": "SORTIE", "quantite": "1",
+                                       "motif": "Sortie libre", "effectue_par": user["id"]})
+    p = (await client.get(f"/tracabilite/{m['id']}")).json()
+    assert sum(1 for e in p["evenements"] if e["type"] == "CONSOMMABLE") == 1

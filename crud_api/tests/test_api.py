@@ -167,17 +167,29 @@ async def test_stock_movements(client):
     stocks = {x["service_id"]: x["quantite"] for x in (await client.get("/stocks")).json()}
     assert float(stocks[None]) == 7 and float(stocks[s1["id"]]) == 2
 
+    # sortie affectee a un materiel du parc (ex. cartouche -> imprimante) : le stock central diminue
+    imp = await make_materiel(client, "IMP-STK")
+    mv = await post(client, "/mouvements", {**base, "type_mouvement": "SORTIE", "quantite": "2", "materiel_destination_id": imp["id"]})
+    assert mv["materiel_destination_id"] == imp["id"]
+    stocks = {x["service_id"]: x["quantite"] for x in (await client.get("/stocks")).json()}
+    assert float(stocks[None]) == 5
+
     # regles de coherence
     bad = [
         {**base, "type_mouvement": "ENTREE", "quantite": "1", "service_source_id": s1["id"]},
         {**base, "type_mouvement": "SORTIE", "quantite": "1", "provenance": "DON"},
         {**base, "type_mouvement": "TRANSFERT", "quantite": "1"},
         {**base, "type_mouvement": "ENTREE", "quantite": "0"},
+        {**base, "type_mouvement": "ENTREE", "quantite": "1", "materiel_destination_id": imp["id"]},  # reserve aux sorties
+        {**base, "type_mouvement": "SORTIE", "quantite": "1", "materiel_destination_id": 9999},       # materiel inconnu
     ]
     for body in bad:
         assert (await client.post("/mouvements", json=body)).status_code == 422, body
     # un mouvement refuse n'a laisse aucune trace
-    assert len((await client.get("/mouvements")).json()) == 4
+    assert len((await client.get("/mouvements")).json()) == 5
+    # stock courant calcule depuis les mouvements (vue v_stock_article) : 10 - 2 - 2 - 1 - 2 = 3 pour les sorties...
+    courant = {x["article_id"]: x for x in (await client.get("/stocks-courants")).json()}
+    assert float(courant[art["id"]]["stock"]) == 7 and courant[art["id"]]["sous_seuil"] is False  # 10 entree - 6 sorties + 1 ajustement
     # mouvements immuables
     assert (await client.patch("/mouvements/1", json={"motif": "x"})).status_code == 405
     assert (await client.delete("/mouvements/1")).status_code == 405
