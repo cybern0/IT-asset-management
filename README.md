@@ -23,6 +23,10 @@ IT-asset-management/
 2. API : `cp .env.example .env`, renseigner `DATABASE_URL`, puis `uv sync` et `uv run crud-api`.
 3. Interface : `npm install` puis `npm run dev`.
 
+**Mise à jour d'une base existante** : rejouer `eparc_01_schema.sql` puis `eparc_02_donnees_initiales.sql`.
+Le schéma est rejouable : il ajoute la colonne `mouvement_consommable.materiel_destination_id` et étend le
+`CHECK` de `category_menu` (« Mobilier de bureau ») sans toucher aux données existantes.
+
 ## Rôles et droits
 
 Un seul rôle est conservé : **ADMIN** (dépositaire comptable) ; le circuit de demande multi-utilisateurs
@@ -48,10 +52,9 @@ en dur, ce qui permet de rouvrir l'application à d'autres rôles plus tard.
   depuis les mouvements (vue `v_stock_article`, `GET /api/v1/stocks-courants`), aucune saisie manuelle.
   Une **sortie** peut être affectée directement à une imprimante du parc
   (`mouvement_consommable.materiel_destination_id`) : elle apparaît alors dans l'historique de ce matériel.
-- **Traçabilité = vue unique** (fusion avec le journal d'audit) : le parcours d'un matériel porte
-  attributions, affectations, retours, interventions de maintenance et mouvements de stock ; le journal
-  d'audit (version limitée, table `journal_audit`, alimentée par les maintenances et les mouvements de
-  stock) n'a plus de menu séparé.
+- **Traçabilité = vue unique** : le parcours d'un matériel porte attributions, affectations, retours,
+  interventions de maintenance et sorties de stock, lus directement dans leurs tables
+  (`maintenance_materiel`, `mouvement_consommable`). Il n'y a plus de journal d'audit séparé.
 
 ## Prérequis de fonctionnement
 
