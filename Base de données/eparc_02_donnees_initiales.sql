@@ -46,7 +46,7 @@ WHERE r.code = 'ADMIN'
 ON CONFLICT DO NOTHING;
 
 -- 4) Categories de materiel ------------------------------------------------------------------------------------
--- category_menu : 'Matériel', 'Réseau', 'Consommables et stocks' ou 'Logiciels'
+-- category_menu : 'Matériel', 'Réseau', 'Consommables et stocks', 'Logiciels' ou 'Mobilier de bureau'
 INSERT INTO categorie_materiel(code, libelle, category_menu) VALUES
  ('ORDINATEUR',   'Ordinateur',          'Matériel'),
  ('ECRAN',        'Écran',               'Matériel'),
@@ -60,7 +60,10 @@ INSERT INTO categorie_materiel(code, libelle, category_menu) VALUES
  ('PDU',          'PDU',                 'Réseau'),
  ('PASSIF',       'Équipement passif',   'Réseau'),
  ('CABLE',        'Câble',               'Réseau'),
- ('SIM',          'Carte SIM',           'Réseau')
+ ('SIM',          'Carte SIM',           'Réseau'),
+ ('MOB_CHAISE',   'Chaise',              'Mobilier de bureau'),
+ ('MOB_TABLE',    'Table de réunion',    'Mobilier de bureau'),
+ ('MOB_ARMOIRE',  'Armoire',             'Mobilier de bureau')
 ON CONFLICT (code) DO UPDATE SET libelle = EXCLUDED.libelle, category_menu = EXCLUDED.category_menu;
 
 -- 5) Compte administrateur par defaut (premiere connexion) -----------------------------------------------------

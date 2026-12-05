@@ -105,7 +105,8 @@ CREATE TABLE IF NOT EXISTS categorie_materiel (
     libelle VARCHAR(100) NOT NULL,
     category_menu VARCHAR(30) NOT NULL DEFAULT 'Matériel',
     CONSTRAINT ck_categorie_materiel_category_menu
-        CHECK (category_menu IN ('Matériel', 'Réseau', 'Consommables et stocks', 'Logiciels'))
+        CHECK (category_menu IN ('Matériel', 'Réseau', 'Consommables et stocks', 'Logiciels',
+                                 'Mobilier de bureau'))
 );
 
 CREATE TABLE IF NOT EXISTS materiel (
@@ -330,14 +331,42 @@ CREATE TABLE IF NOT EXISTS mouvement_consommable (
     provenance VARCHAR(20)
         CHECK (provenance IS NULL OR provenance IN
           ('ACHAT','DOTATION','AFFECTATION','PROJET','DON','AUTRE')),
+    -- SORTIE vers un materiel du parc (ex. cartouche -> imprimante) : la sortie apparait
+    -- dans l'historique (parcours) de ce materiel. Facultatif, reserve aux sorties.
+    materiel_destination_id BIGINT REFERENCES materiel(id),
     motif TEXT NOT NULL,
     effectue_par BIGINT NOT NULL REFERENCES utilisateur(id),
     cree_le TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Historique des sorties par materiel (traçabilite : parcours des imprimantes)
+CREATE INDEX IF NOT EXISTS idx_mouvement_materiel_destination
+    ON mouvement_consommable(materiel_destination_id, cree_le DESC);
+
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 7. Logiciels et licences
+-- 7. Historique de maintenance des materiels (imprimantes, unites centrales, et tout materiel)
+--    Une ligne par intervention : composant ou operation change(e) et, s'il y a lieu, la valeur apres changement.
+--    Ecrite par l'application (API), lue par la fiche du materiel et la traçabilite.
+-- ---------------------------------------------------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS maintenance_materiel (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    materiel_id BIGINT NOT NULL REFERENCES materiel(id),
+    date_intervention DATE NOT NULL DEFAULT CURRENT_DATE,
+    changement VARCHAR(180) NOT NULL,          -- composant ou operation : « Changement de RAM »
+    valeur VARCHAR(100),                       -- valeur apres changement : « 16 Go »
+    commentaire TEXT,
+    effectue_par BIGINT REFERENCES utilisateur(id),   -- intervenant, s'il a un compte
+    cree_le TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_maintenance_materiel
+    ON maintenance_materiel(materiel_id, date_intervention DESC);
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 8. Logiciels et licences
 --    Un logiciel SANS_LICENCE (libre) ne devrait avoir aucune licence : regle a verifier cote application
 --    (le trigger de controle a ete retire).
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -370,7 +399,7 @@ CREATE INDEX IF NOT EXISTS idx_licence_expiration ON licence(date_expiration);
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 8. Index de consultation
+-- 9. Index de consultation
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE INDEX IF NOT EXISTS idx_materiel_statut ON materiel(statut);
@@ -382,8 +411,30 @@ CREATE INDEX IF NOT EXISTS idx_mouvement_article_date ON mouvement_consommable(a
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 9. Vues
+-- 10. Vues
 -- ---------------------------------------------------------------------------------------------------------------------
+
+-- Stock courant par article : derive des mouvements (entrees moins sorties), aucune saisie manuelle.
+-- TRANSFERT est neutre pour le stock global ; un AJUSTEMENT retire du service source s'il est indique,
+-- sinon ajoute a la destination (meme regle que l'API).
+CREATE OR REPLACE VIEW v_stock_article AS
+WITH calc AS (
+    SELECT a.id AS article_id, a.reference, a.designation, a.categorie, a.unite,
+           a.seuil_alerte, a.actif,
+           COALESCE(SUM(CASE
+               WHEN m.type_mouvement = 'ENTREE'    THEN m.quantite
+               WHEN m.type_mouvement = 'SORTIE'    THEN -m.quantite
+               WHEN m.type_mouvement = 'AJUSTEMENT' AND m.service_source_id IS NULL THEN m.quantite
+               WHEN m.type_mouvement = 'AJUSTEMENT' THEN -m.quantite
+               ELSE 0  -- TRANSFERT : entre le stock central et un service, neutre pour le total
+           END), 0) AS stock
+    FROM article_consommable a
+    LEFT JOIN mouvement_consommable m ON m.article_id = a.id
+    GROUP BY a.id
+)
+SELECT article_id, reference, designation, categorie, unite, seuil_alerte, actif, stock,
+       stock <= seuil_alerte AS sous_seuil
+FROM calc;
 
 -- Phase du dossier, deduite des donnees (jamais stockee, donc jamais desynchronisee).
 -- role_attendu : qui doit agir (l'ADMIN fait chaque etape).

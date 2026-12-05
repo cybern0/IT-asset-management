@@ -110,7 +110,16 @@ FROM (VALUES
     'PROJET', 'Projet connectivité', '2023-08-21', '1200000', 'BON', 'EN_STOCK', 'Salle serveur'),
  ('INV-BAIE-001','BAIE',       'Baie serveur 42U', 'APC',    'NetShelter SX', 'SN-DEMO-BAIE-001',
     'Hauteur: 42U, Profondeur: 1070 mm',
-    'ACHAT', NULL, '2023-08-21', '4200000', 'BON', 'EN_STOCK', 'Salle serveur')
+    'ACHAT', NULL, '2023-08-21', '4200000', 'BON', 'EN_STOCK', 'Salle serveur'),
+ ('INV-MOB-001', 'MOB_CHAISE', 'Chaise de bureau ergonomique', 'Buro', 'ERGO-200', 'SN-DEMO-MOB-001',
+    'Type: Chaise, Accoudoirs: réglables, Matière: tissu',
+    'ACHAT', 'BL-2025-102', '2025-06-12', '320000', 'BON', 'ATTRIBUE', 'Siège - Comptabilité'),
+ ('INV-MOB-002', 'MOB_TABLE',  'Table de réunion 10 places', 'MobiPro', 'T10-CHENE', 'SN-DEMO-MOB-002',
+    'Type: Table, Capacité: 10 places, Matière: chêne',
+    'ACHAT', 'BL-2024-031', '2024-03-05', '2800000', 'BON', 'EN_STOCK', 'Salle de réunion'),
+ ('INV-MOB-003', 'MOB_ARMOIRE','Armoire métallique 2 portes', 'Securit', 'ARM2P-180', 'SN-DEMO-MOB-003',
+    'Type: Armoire, Hauteur: 180 cm, Fermeture: clé',
+    'ACHAT', 'BL-2023-090', '2023-09-18', '750000', 'BON', 'ATTRIBUE', 'Magasin informatique')
 ) AS v(code, cat_code, designation, marque, modele, serie, caract, provenance, prov_detail,
        date_acq, valeur, etat, statut, localisation)
 JOIN categorie_materiel c ON c.code = v.cat_code
@@ -350,3 +359,27 @@ SELECT 'FD-2025-0102', 'ATTRIBUTION', a.id, a.matricule, a.prenom || ' ' || a.no
 FROM agent a, materiel m
 WHERE a.matricule = 'M001' AND m.code_inventaire = 'INV-PC-010'
 ON CONFLICT (reference) DO NOTHING;
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 9. Maintenance : historique d'interventions (imprimantes et unites centrales), visible dans le parcours
+--    du materiel et dans l'onglet Maintenances. Sans utilisateur (effectue_par vide : intervenant sans compte).
+-- ---------------------------------------------------------------------------------------------------------------------
+INSERT INTO maintenance_materiel(materiel_id, date_intervention, changement, valeur, commentaire)
+SELECT m.id, v.date_intervention::date, v.changement, v.valeur, v.commentaire
+FROM (VALUES
+ ('INV-PC-009',  '2026-03-15', 'Changement de la carte mère', NULL,
+  'Diagnostic atelier : carte mère défectueuse, remplacée sous garantie'),
+ ('INV-PC-009',  '2026-04-02', 'Changement de RAM', '16 Go',
+  'Ajout d''une barrette pour porter le poste à 16 Go'),
+ ('INV-IMP-001', '2026-06-20', 'Changement du kit tambour', NULL,
+  'Kit d''origine en fin de vie (54 000 copies)'),
+ ('INV-IMP-001', '2026-11-10', 'Changement de RAM', '2 Go',
+  'Extension mémoire pour l''impression recto verso de gros volumes')
+) AS v(code_inv, date_intervention, changement, valeur, commentaire)
+JOIN materiel m ON m.code_inventaire = v.code_inv
+WHERE NOT EXISTS (
+    SELECT 1 FROM maintenance_materiel x
+    WHERE x.materiel_id = m.id AND x.date_intervention = v.date_intervention::date
+      AND x.changement = v.changement
+);
