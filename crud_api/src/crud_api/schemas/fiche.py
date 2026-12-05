@@ -86,6 +86,7 @@ class AttributionOut(ORMModel):
     etat: str  # EN_COURS | ATTRIBUEE | RENDUE | REFUSEE | ANNULEE
     cree_le: datetime
     type_demande: str = "ATTRIBUTION"  # ATTRIBUTION | AFFECTATION (transfert d'un materiel deja detenu)
+    ancien_agent_id: int | None = None  # AFFECTATION : detenteur dont le materiel est retire (colonne « Ancien detenteur » de l'interface)
     phase: str | None = None  # etape du circuit de demande (A_APPROUVER, A_SIGNER_AGENT, ... TERMINEE, CLOTUREE)
     role_attendu: str | None = None  # ADMIN ou UTILISATEUR : qui doit agir ensuite (None si rien n'est attendu)
 
